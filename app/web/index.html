@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PictureScan</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='7' width='26' height='19' rx='3' fill='%23e07a3f'/><circle cx='16' cy='16.5' r='5' fill='white'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="19" rx="3"/><circle cx="16" cy="16.5" r="5"/></svg>
+    <span>PictureScan</span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="scan" role="tab">Scan</button>
+    <button class="tab" data-view="library" role="tab">Library</button>
+  </nav>
+  <div class="pills">
+    <span class="pill" id="pill-scanner" title="Scanner"><i></i><span>Scanner…</span></span>
+    <span class="pill" id="pill-storage" title="Network folder"><i></i><span>Folder…</span></span>
+  </div>
+</header>
+
+<main>
+  <!-- ============================== SCAN VIEW ============================== -->
+  <section id="view-scan" class="view">
+
+    <!-- Step 1: ready to scan -->
+    <div id="stage-ready" class="stage">
+      <div class="hero card">
+        <div class="bed-illustration" aria-hidden="true">
+          <div class="glass">
+            <div class="snap s1"></div><div class="snap s2"></div><div class="snap s3"></div>
+          </div>
+        </div>
+        <h1>Put your photos on the scanner</h1>
+        <ul class="tips">
+          <li><b>Face down</b> on the glass</li>
+          <li>Leave a <b>finger-width gap</b> between photos</li>
+          <li><b>Close the lid</b> gently</li>
+        </ul>
+        <div class="options">
+          <div class="seg" role="radiogroup" aria-label="Quality" id="opt-dpi">
+            <button data-value="300" class="on">Standard <small>300 dpi</small></button>
+            <button data-value="600">High detail <small>600 dpi · slower</small></button>
+          </div>
+          <div class="seg" role="radiogroup" aria-label="Color" id="opt-color">
+            <button data-value="color" class="on">Color</button>
+            <button data-value="gray">Black &amp; white</button>
+          </div>
+        </div>
+        <button id="btn-scan" class="btn primary huge">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M4 12h16"/></svg>
+          Scan photos
+        </button>
+        <label class="link-btn">
+          <input type="file" id="file-import" accept="image/jpeg,image/png" hidden>
+          or import a scan file
+        </label>
+      </div>
+    </div>
+
+    <!-- Step 2: scanning -->
+    <div id="stage-scanning" class="stage hidden">
+      <div class="hero card">
+        <div class="bed-illustration scanning" aria-hidden="true">
+          <div class="glass"><div class="snap s1"></div><div class="snap s2"></div><div class="snap s3"></div><div class="beam"></div></div>
+        </div>
+        <h1 id="scanning-title">Scanning…</h1>
+        <p class="muted">Keep the lid closed. <span id="scan-elapsed">0:00</span></p>
+      </div>
+    </div>
+
+    <!-- Step 3: review -->
+    <div id="stage-review" class="stage hidden">
+      <div class="review">
+        <div class="bed-panel card">
+          <div class="panel-head">
+            <h2>Your scan</h2>
+            <button id="btn-draw" class="btn small" aria-pressed="false" title="Drag a box around a photo we missed">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 2"/><path d="M12 9v6M9 12h6"/></svg>
+              Add a photo
+            </button>
+          </div>
+          <div class="bed-wrap" id="bed-wrap">
+            <img id="bed-img" alt="Full scan of the scanner glass">
+            <svg id="bed-svg" preserveAspectRatio="none"></svg>
+          </div>
+          <p class="hint" id="bed-hint">Click a photo to adjust its corners. Missed one? Use <b>Add a photo</b> and drag a box around it.</p>
+        </div>
+
+        <div class="photos-panel">
+          <div class="panel-head sticky">
+            <div>
+              <h2 id="found-title">We found 0 photos</h2>
+              <p class="muted small">Give each one a name and the date it was taken (as best you know).</p>
+            </div>
+            <div class="all-date">
+              <input id="all-date" placeholder="Date for all, e.g. 1985" aria-label="Date taken for all photos">
+              <button id="btn-all-date" class="btn small">Apply to all</button>
+            </div>
+          </div>
+          <div id="cards" class="cards"></div>
+          <div id="no-photos" class="empty card hidden">
+            <h3>No photos found</h3>
+            <p>Make sure they're <b>face down</b> and not touching, then scan again, or use <b>Add a photo</b> to draw a box around each one.</p>
+          </div>
+        </div>
+      </div>
+      <footer class="actionbar">
+        <button id="btn-discard" class="btn ghost">Discard &amp; rescan</button>
+        <span class="spacer"></span>
+        <span id="save-summary" class="muted"></span>
+        <button id="btn-save" class="btn primary big">Save photos</button>
+      </footer>
+    </div>
+
+    <!-- Step 4: saved -->
+    <div id="stage-saved" class="stage hidden">
+      <div class="hero card">
+        <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h1 id="saved-title">Saved!</h1>
+        <p class="muted path" id="saved-path"></p>
+        <div class="saved-strip" id="saved-strip"></div>
+        <button id="btn-again" class="btn primary huge">Scan more photos</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= LIBRARY VIEW ============================ -->
+  <section id="view-library" class="view hidden">
+    <div class="lib-head">
+      <h1>Library</h1>
+      <input id="lib-search" type="search" placeholder="Search by name…" aria-label="Search photos">
+    </div>
+    <div id="lib-groups"></div>
+    <div id="lib-empty" class="empty card hidden"><h3>Nothing here yet</h3><p>Photos you save will show up here, grouped by the day they were scanned.</p></div>
+    <button id="lib-more" class="btn hidden">Load more</button>
+  </section>
+</main>
+
+<!-- Edit dialog (library) -->
+<dialog id="edit-dialog">
+  <form method="dialog" class="edit">
+    <div class="edit-img"><img id="edit-img" alt=""></div>
+    <div class="edit-fields">
+      <h2>Edit photo</h2>
+      <label>Name<input id="edit-name" placeholder="e.g. Grandma at the beach"></label>
+      <label>Date taken<input id="edit-taken" placeholder="e.g. 1985, July 1985, 7/4/1985"></label>
+      <div class="date-feedback" id="edit-taken-fb"></div>
+      <div class="rotate-row">
+        <button type="button" class="btn small" id="edit-rot-l" title="Rotate left">⟲ Rotate left</button>
+        <button type="button" class="btn small" id="edit-rot-r" title="Rotate right">Rotate right ⟳</button>
+      </div>
+      <p class="muted small path" id="edit-path"></p>
+      <div class="edit-actions">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button type="button" id="edit-save" class="btn primary">Save changes</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div id="toasts" aria-live="polite"></div>
+
+<template id="card-tpl">
+  <article class="photo-card">
+    <div class="thumb">
+      <span class="badge"></span>
+      <img alt="">
+    </div>
+    <div class="fields">
+      <label>Name<input class="f-name" placeholder="e.g. Grandma at the beach" maxlength="150"></label>
+      <label>Date taken<input class="f-taken" placeholder="e.g. 1985, July 1985, 7/4/1985"></label>
+      <div class="date-feedback"></div>
+      <div class="card-actions">
+        <button class="icon-btn rot-l" title="Rotate left" aria-label="Rotate left"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 1.5 7.5M4 4v5h5"/></svg></button>
+        <button class="icon-btn rot-r" title="Rotate right" aria-label="Rotate right"><svg viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0-1.5 7.5M20 4v5h-5"/></svg></button>
+        <span class="spacer"></span>
+        <button class="icon-btn danger remove" title="Not a photo — remove" aria-label="Remove"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+      </div>
+    </div>
+  </article>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
