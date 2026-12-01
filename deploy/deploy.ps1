@@ -157,6 +157,15 @@ $runCmd = "docker run -d " + ($runArgs -join " \`n  ") + " \`n  $(Q $Image)"
 $pathsToCreate = ($Settings | Where-Object Type -eq 'Path' | ForEach-Object { Q $_.Value }) -join ' '
 
 # ------------------------------------------------------------ remote script --
+if ($BuildOnServer) {
+    $fetchStep = (
+        "echo '==> Building $Image on this server'",
+        'mkdir -p "$A/build"',
+        'tar -xzf /tmp/picturescan.tgz -C "$A/build"',
+        "docker build -t '$Image' `"`$A/build`"") -join "`n"
+} else {
+    $fetchStep = "echo '==> Pulling $Image'`ndocker pull '$Image'"
+}
 $remote = @"
 set -euo pipefail
 trap 'rm -f /tmp/picturescan.tgz /tmp/my-PictureScan.xml /tmp/picturescan-deploy.sh' EXIT
@@ -167,15 +176,7 @@ TZ=`${TZ:-$pcTz}
 
 rm -rf "`$A/src" "`$A/build"
 rm -f "`$A/picturescan.env"        # settings file from the older deploy; the template replaces it
-$(if ($BuildOnServer) { @"
-echo "==> Building $Image on this server"
-mkdir -p "`$A/build"
-tar -xzf /tmp/picturescan.tgz -C "`$A/build"
-docker build -t '$Image' "`$A/build"
-"@ } else { @"
-echo "==> Pulling $Image"
-docker pull '$Image'
-"@ })
+$fetchStep
 
 echo "==> Installing Unraid template"
 mkdir -p /boot/config/plugins/dockerMan/templates-user
@@ -213,7 +214,9 @@ try {
     [IO.File]::WriteAllText((Join-Path $tmp 'my-PictureScan.xml'), ((New-Template $false) -replace "`r", ''), $utf8)
     [IO.File]::WriteAllText((Join-Path $tmp 'picturescan-deploy.sh'), ($remote -replace "`r", ''), $utf8)
     # Generic copy (defaults, no login details) kept in the repo for reference / sharing.
-    [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'my-PictureScan.xml'), ((New-Template $true) -replace "`r", ''), $utf8)
+    if (-not $BuildOnServer) {
+        [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'my-PictureScan.xml'), ((New-Template $true) -replace "`r", ''), $utf8)
+    }
 
     Push-Location $root
     # Windows' own bsdtar; Git's GNU tar (if first on PATH) mistakes C:\ for a remote host.
