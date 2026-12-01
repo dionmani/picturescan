@@ -5,23 +5,36 @@ set the date it was taken (EXIF), and file it on the NAS by the day it was scann
 
 ## Run it in Docker on Unraid (recommended)
 
+**1. Image.** Every push to `main` runs the tests, builds the image and publishes it to
+GitHub Container Registry as `ghcr.io/dionmani/picturescan:latest`
+(`.github/workflows/docker.yml`). The package is public, so Unraid pulls it without a login.
+
+**2. Template.** Install the Unraid container template (pre-filled from `.env`):
+
 ```
-powershell -ExecutionPolicy Bypass -File deploy\deploy.ps1
+powershell -ExecutionPolicy Bypass -File deploy\push-template.ps1
 ```
 
-This packages the app, copies it to `UNRAID` from `.env`, builds the `picturescan`
-image **on the server**, and (re)starts the container:
+This only writes `/boot/config/plugins/dockerMan/templates-user/my-PictureScan.xml` on the
+server; it does not pull, create or start anything. Use `-DryRun` to preview it, or
+`-BlankPassword` to leave the database password for you to type in Unraid.
+SSH uses your key, or asks for the root password once.
 
-| | |
-|---|---|
-| Web UI | `http://192.168.1.12:<APP_PORT>` (8198) |
-| Scans | `/mnt/user/Storage/PictureScan-Scans` mounted at `/scans` (from `SHARE_PATH`) |
-| Working cache | `/mnt/user/appdata/picturescan/data` mounted at `/data` |
-| Container settings | `/mnt/user/appdata/picturescan/picturescan.env`: only the DB, scanner and share keys, plus `TZ` taken from this PC. The Unraid login never goes in it. |
-| Runs as | `99:100` (nobody:users), restart `unless-stopped`, health check on `/api/health` |
+**3. Container.** In Unraid: **Docker → Add Container → Template: PictureScan** (under
+*User templates*), check the values, **Apply**. Turn on Autostart if you want it.
 
-Run the same command again to deploy changes. Use `-DryRun` to see what would be sent.
-SSH uses your key if you have one; otherwise it asks for the password (twice).
+| Template field | In the container | Shown |
+|---|---|---|
+| Web UI port | 8198 | always |
+| Scans folder | `/scans` | always |
+| Scanner IP, Database server / name / user / password | env vars | always (password hidden) |
+| App data | `/data` (cache and thumbnails) | advanced |
+| Network path shown in app | `SHARE_PATH` | advanced |
+| PUID / PGID | runs as 99:100, nobody:users | advanced |
+
+Unraid adds `TZ` itself. Later changes: **Docker → PictureScan → Edit**. New versions:
+push to GitHub, then **Check for updates** in the Docker tab. `deploy\my-PictureScan.xml` is
+a generic copy of the template (no login details) kept in the repo.
 
 ## Run it on this PC
 
@@ -64,11 +77,11 @@ The "date taken" box accepts `1985`, `'85`, `July 1985`, `7/1985`, `7/4/1985`, `
 |---|---|---|
 | `DB_HOST` (`host:port`), `DB_USER`, `DB_PASSWORD`, `DB_NAME` | app | SQL Server |
 | `SCANNER_IP` | app | Printer address (default 192.168.1.25) |
-| `SHARE_PATH` | app, deploy | The scans folder as people see it; also tells deploy which Unraid share to mount |
-| `APP_PORT` | app, deploy | Web port (8198) |
+| `SHARE_PATH` | app, template | The scans folder as people see it; also sets the template's Scans folder |
+| `APP_PORT` | app, template | Web port (8198) |
 | `PICTURESCAN_HOST` | app (local runs) | `127.0.0.1` = this PC only, `0.0.0.0` = whole network. The container always listens on all interfaces. |
-| `UNRAID`, `UNRAID_USER` | deploy only | Where to SSH |
-| `TZ` | deploy (optional) | Overrides the time zone detected from this PC |
+| `UNRAID`, `UNRAID_USER` | push-template | Where to SSH |
+| `gitHTTPS`, `gitBranch` | push-template | Image name (`ghcr.io/<owner>/<repo>`), icon and links |
 | `STORAGE_ROOT`, `DATA_DIR` | set by Docker | Where `SHARE_PATH` and the cache are inside the container |
 
 The database stores photo paths *relative to the scans folder*, so the same records work

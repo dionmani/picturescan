@@ -73,3 +73,17 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Smoke test the published image
+        if: github.event_name != 'pull_request'
+        run: |
+          img="${{ steps.name.outputs.image }}:sha-${GITHUB_SHA::7}"
+          # Starts via the entrypoint (root -> PUID:PGID), imports the whole app incl. pyodbc.
+          docker run --rm -v "$PWD/smoke-data:/data" "$img" python -c "
+          import os
+          from app import config, main
+          ok = os.access(config.CACHE_DIR, os.W_OK)
+          print('uid', os.getuid(), 'gid', os.getgid(), 'cache writable', ok)
+          assert (os.getuid(), os.getgid()) == (99, 100) and ok"
+          docker run --rm --entrypoint odbcinst "$img" -q -d | grep -q "ODBC Driver 18 for SQL Server"
+          echo "ODBC Driver 18 present"

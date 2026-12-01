@@ -20,12 +20,14 @@
   <DonateText/>
   <DonateLink/>
   <Config Name="Web UI port" Target="8198" Default="8198" Mode="tcp" Description="Port to open PictureScan in your browser: http://[server IP]:[this port]" Type="Port" Display="always" Required="true" Mask="false">8198</Config>
-  <Config Name="Scans folder" Target="/scans" Default="/mnt/user/Storage/PictureScan-Scans" Mode="rw" Description="Where finished photos are saved, in Year\Date folders (originals in _originals)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/Storage/PictureScan-Scans</Config>
-  <Config Name="App data" Target="/data" Default="/mnt/user/appdata/picturescan/data" Mode="rw" Description="Working cache: scans waiting for review, and thumbnails. Safe to clear when nothing is in review." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/picturescan/data</Config>
+  <Config Name="Scans folder" Target="/scans" Default="/mnt/user/Storage/PictureScan-Scans" Mode="rw" Description="Where finished photos are saved, in Year/Date folders (full scans in _originals)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/Storage/PictureScan-Scans</Config>
+  <Config Name="App data" Target="/data" Default="/mnt/user/appdata/picturescan" Mode="rw" Description="Working cache: scans waiting for review, and thumbnails." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/picturescan</Config>
   <Config Name="Scanner IP" Target="SCANNER_IP" Default="192.168.1.25" Mode="" Description="IP address of the Brother scanner (eSCL / AirScan)." Type="Variable" Display="always" Required="true" Mask="false">192.168.1.25</Config>
   <Config Name="Database server" Target="DB_HOST" Default="192.168.1.12:1433" Mode="" Description="SQL Server address as host:port." Type="Variable" Display="always" Required="true" Mask="false">192.168.1.12:1433</Config>
   <Config Name="Database name" Target="DB_NAME" Default="scan" Mode="" Description="Tables are created automatically on first start." Type="Variable" Display="always" Required="true" Mask="false">scan</Config>
   <Config Name="Database user" Target="DB_USER" Default="" Mode="" Description="SQL login. Needs CREATE TABLE the first time." Type="Variable" Display="always" Required="true" Mask="false"></Config>
   <Config Name="Database password" Target="DB_PASSWORD" Default="" Mode="" Description="Password for the SQL login (hidden in the Unraid UI)." Type="Variable" Display="always" Required="true" Mask="true"></Config>
   <Config Name="Network path shown in app" Target="SHARE_PATH" Default="\\MCRAIDFACE\Storage\PictureScan-Scans" Mode="" Description="How the Scans folder is written on the Save screen and in the Library, so people can find files from their PCs." Type="Variable" Display="advanced" Required="false" Mask="false">\\MCRAIDFACE\Storage\PictureScan-Scans</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID the app runs as and saves files as. 99 = nobody (Unraid default)." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID the app runs as. 100 = users (Unraid default)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
 </Container>

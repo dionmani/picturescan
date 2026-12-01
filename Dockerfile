@@ -25,16 +25,23 @@ COPY run.py .
 COPY app ./app
 
 # /scans = the PictureScan-Scans share, /data = working cache (both volumes).
-# 99:100 = Unraid's nobody:users, so saved files match the rest of the share.
-RUN mkdir -p /scans /data && chown 99:100 /scans /data
+COPY entrypoint.sh /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh \
+ && chmod 755 /entrypoint.sh \
+ && mkdir -p /scans /data
+
 ENV STORAGE_ROOT=/scans \
     DATA_DIR=/data \
     PICTURESCAN_HOST=0.0.0.0 \
-    APP_PORT=8198
-USER 99:100
+    APP_PORT=8198 \
+    PUID=99 \
+    PGID=100
 EXPOSE 8198
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"APP_PORT\"]}/api/health', timeout=4)"
+  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.environ['APP_PORT'], timeout=4)"
 
+# Starts as root only to fix /data ownership, then runs the app as PUID:PGID
+# (99:100 = Unraid's nobody:users, so saved files match the rest of the share).
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["python", "run.py"]
