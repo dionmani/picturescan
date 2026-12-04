@@ -1,9 +1,10 @@
 """Find each photo on a flatbed scan and cut it out straight.
 
 The Brother lid is a clean white (~254 grey), so anything that differs from
-it in Color or brightness, or that has a sharp edge, is foreground.  Each
-blob that is big enough becomes a rotated rectangle (quad); `extract()` warps
-that quad to an upright image.
+it in Color or brightness, or that has a sharp edge, is foreground.  The exact
+lid Color is measured on bare stretches of the bed edges.  Each blob that is
+big enough becomes a rotated rectangle (quad); `extract()` warps that quad to
+an upright image.
 """
 from __future__ import annotations
 
@@ -15,6 +16,12 @@ import numpy as np
 MIN_SIDE_IN = 0.75        # smallest photo side we will accept (inches)
 FRAME_MARGIN_IN = 0.05    # dark scanner-frame shadow along the bed edges
 DETECT_MAX_PX = 1200      # long side of the working image for detection
+LID_TILE_IN = 0.5         # length of a bed-edge stretch that votes on the lid Color (inches)
+LID_MIN_L = 225           # a bare-lid pixel is at least this light (Lab L, 0-255)...
+LID_MAX_CHROMA = 12       # ...and this close to neutral (|a - 128| and |b - 128|)
+LID_TILE_SHARE = 0.75     # share of such pixels that makes a stretch bare lid
+LID_MIN_TILES = 3         # bare stretches needed before we trust them over the border median
+WHITE_LID = (254.0, 128.0, 128.0)
 
 
 def order_quad(pts) -> np.ndarray:
@@ -28,19 +35,50 @@ def order_quad(pts) -> np.ndarray:
 
 
 def _background(img: np.ndarray, px_per_in: float) -> tuple[np.ndarray, float]:
-    """Lid Color (Lab) and a foreground distance threshold, from the bed edges."""
+    """Lid Color (Lab) and a foreground distance threshold, from the bed edges.
+
+    Prints laid against the bed edges can cover half the border or more.  A
+    plain median of the border then lands on photo pixels, the real lid reads
+    as foreground and every print merges into one box.  So each edge band is cut
+    into short stretches and only stretches that are mostly bright, neutral lid
+    are sampled; one bare edge is enough.  Without enough of them, fall back to
+    the border median, or to a white lid when that median is dark.
+    """
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float32)
     h, w = img.shape[:2]
     m = max(2, int(FRAME_MARGIN_IN * px_per_in))
     band = max(m + 2, int(0.3 * px_per_in))
-    border = np.concatenate([
-        lab[m:band, m:w - m].reshape(-1, 3), lab[h - band:h - m, m:w - m].reshape(-1, 3),
-        lab[m:h - m, m:band].reshape(-1, 3), lab[m:h - m, w - band:w - m].reshape(-1, 3),
-    ])
-    bg = np.median(border, axis=0)
-    if bg[0] < 180:  # border mostly covered by photos: assume white lid
-        bg = np.array([254.0, 128.0, 128.0], dtype=np.float32)
-    noise = float(np.median(np.sqrt((border - bg) ** 2 @ np.array([1.0, 2.0, 2.0]))))
+    # Inside the frame margin only; clamped so tiny or thin images give empty
+    # bands instead of negative indices that wrap around.
+    y0, y1 = m, max(m, h - m)
+    x0, x1 = m, max(m, w - m)
+    # Top, bottom, left, right; each laid out with the bed edge along axis 1.
+    bands = [lab[y0:min(band, y1), x0:x1], lab[max(y0, h - band):y1, x0:x1],
+             lab[y0:y1, x0:min(band, x1)].transpose(1, 0, 2),
+             lab[y0:y1, max(x0, w - band):x1].transpose(1, 0, 2)]
+
+    tile = max(4, int(LID_TILE_IN * px_per_in))
+    lid = []
+    for b in bands:
+        for t in np.array_split(b, max(1, b.shape[1] // tile), axis=1):
+            px = t.reshape(-1, 3)
+            if not len(px):
+                continue
+            bare = (px[:, 0] >= LID_MIN_L) & (np.abs(px[:, 1:] - 128) <= LID_MAX_CHROMA).all(axis=1)
+            if bare.mean() >= LID_TILE_SHARE:
+                lid.append(px[bare])
+
+    if len(lid) >= LID_MIN_TILES:
+        samples = np.concatenate(lid)
+        bg = np.median(samples, axis=0)
+    else:
+        samples = np.concatenate([b.reshape(-1, 3) for b in bands])
+        if not len(samples):  # too small to have a border: white lid, most tolerant threshold
+            return np.array(WHITE_LID, dtype=np.float32), 40.0
+        bg = np.median(samples, axis=0)
+        if bg[0] < 180:  # border mostly covered by photos: assume white lid
+            bg = np.array(WHITE_LID, dtype=np.float32)
+    noise = float(np.median(np.sqrt((samples - bg) ** 2 @ np.array([1.0, 2.0, 2.0]))))
     return bg, float(np.clip(noise * 3 + 10, 12, 40))
 
 
